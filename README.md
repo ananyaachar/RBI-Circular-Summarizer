@@ -115,4 +115,96 @@ GEMINI_MODEL=gemini-3.1-flash-lite
 FLASK_SECRET_KEY=your_persistent_random_secret_hex
 INTERNAL_API_TOKEN=your_random_internal_service_token
 SESSION_COOKIE_SECURE=false
-SESSION_LIFETIME_HOURS
+SESSION_LIFETIME_HOURS=12
+
+POLL_INTERVAL_SECONDS=120
+DAILY_SUMMARY_LIMIT=50
+
+# Cosmitude Bridge (optional)
+BRIDGE_URL=https://ca.cosmitude.com/
+BRIDGE_MAC=Bridge-Web
+BRIDGE_USER=your_bridge_user
+BRIDGE_PASSWORD_B64=your_base64_password
+BRIDGE_SERVER_ID=your_server_id
+RBI_FORUM_ID=your_forum_id
+```
+
+### 3. Install dependencies and build frontend
+
+```bash
+pip install flask python-dotenv requests pydantic google-genai werkzeug
+
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+### 4. Run the platform
+
+```bash
+python run_platform.py
+```
+
+Open **http://127.0.0.1:5001/** in your browser.
+
+---
+
+## 📡 API Overview
+
+| Endpoint | Method | Access | Purpose |
+|---|---|---|---|
+| `/api/auth/register` | POST | Public | Register a regular user |
+| `/api/auth/login` | POST | Public | Authenticate and start session |
+| `/api/auth/logout` | POST | Public | Clear session |
+| `/api/auth/me` | GET | Public | Check current session |
+| `/api/stats` | GET | Login required | Corpus metrics and freshness |
+| `/api/circulars` | GET | Login required | Grouped circulars |
+| `/api/circular/<cid>` | GET | Login required | Circular metadata and source text |
+| `/api/summary/<cid>` | GET | Login required | Structured AI summary |
+| `/api/deadlines` | GET | Login required | Compliance deadlines |
+| `/api/diffs` | GET | Login required | Multi-bank differences |
+| `/api/ask-rbi` | POST | Login or internal token | Grounded Q&A |
+| `/api/export-deadlines-csv` | GET | Admin | Compliance CSV export |
+| `/api/watcher-status` | GET | Admin | Watcher diagnostics |
+| `/api/bridge-agent-status` | GET | Admin | Bridge agent status |
+| `/api/refresh` | POST | Admin | Manual RSS refresh |
+| `/api/bridge-retry` | POST | Admin | Retry Bridge publishing |
+
+---
+
+## 📊 Project Snapshot
+
+**Metrics verified: 23 December 2026**
+
+| Metric | Value |
+|---|---:|
+| Raw circulars collected | 59 |
+| Unique summary groups | 47 |
+| Summaries generated | 47 |
+| Bridge posts published | 47 / 47 |
+| Total extracted actions | 430 |
+| MUST directives | 320 |
+| SHOULD directives | 22 |
+| MAY / ADVISED directives | 26 |
+| STATED directives | 62 |
+| Action quote grounding checks passed | 417 / 430 |
+
+---
+
+## 🔐 Security & Data Notes
+
+- Sensitive environment variables and credentials must remain outside Git.
+- Runtime data and local user stores should be excluded from public repositories.
+- Production deployment requires HTTPS, secure session cookies and a production WSGI server.
+- PostgreSQL migration is part of the future roadmap.
+- Further quotation grounding review is required for the 13 unmatched quotes in the 22 December 2026 batch.
+- Contact form backend integration remains a future improvement.
+
+---
+
+## ⚠️ Disclaimer
+
+RBI Circular Intelligence is an independently developed RegTech platform and is **not affiliated with or endorsed by the Reserve Bank of India**.
+
+AI-generated summaries and extracted requirements are for informational purposes only and do not constitute legal or compliance advice. Always verify directives against the original circular published on [rbi.org.in](https://www.rbi.org.in).
