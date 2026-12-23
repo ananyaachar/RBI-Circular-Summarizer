@@ -492,6 +492,23 @@ export default function CircularDetailView() {
             </span>
             <span className="text-[#64748B] group-open:rotate-180 transition-transform">▼</span>
           </summary>
+          {circular.truncated && (
+            <div className="mt-4 p-3 rounded-xl bg-amber-50/80 border border-amber-200/90 text-xs text-amber-900 flex items-center justify-between gap-3 flex-wrap">
+              <span>
+                Showing first <strong>25,000</strong> of <strong>{(circular.total_chars || circular.chars || 0).toLocaleString()}</strong> characters in preview.
+              </span>
+              {circular.link && (
+                <a
+                  href={circular.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-bold underline hover:opacity-80"
+                >
+                  Open full RBI original
+                </a>
+              )}
+            </div>
+          )}
           <pre className="mt-4 p-4 rounded-xl bg-slate-950 text-slate-200 text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed max-h-96 font-mono">
             {circular.text}
           </pre>

@@ -3806,21 +3806,21 @@
     "requirement": "Prohibit linking remuneration of control function staff to business performance.",
     "quote": "The above control functions shall: (3) not have the remuneration of their heads and staff linked to any business area or financial performance of the ARC;",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {
     "requirement": "Provide control functions with full access to all records and data.",
     "quote": "The above control functions shall: (4) have full and unconditional access to any records, file data and physical properties of the ARC, including access to management information systems and records and the minutes of all consultative and decision-making bodies, relevant to the discharge of their responsibilities;",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {
     "requirement": "Refrain from outsourcing core control functions.",
     "quote": "The above control functions shall: (5) not be outsourced, being core activities.",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {
@@ -4125,28 +4125,28 @@
     "requirement": "Ensure control functions maintain independence from business lines and revenue generation.",
     "quote": "The above control functions shall: (2) be independent of the business lines, free from conflicts of interest and business targets and not be involved in revenue generation;",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {
     "requirement": "Prohibit the linking of remuneration of control function staff to business performance.",
     "quote": "The above control functions shall: (3) not have the remuneration of their heads and staff linked to any business area or financial performance of the NBFC;",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {
     "requirement": "Grant control functions full access to all records and data.",
     "quote": "The above control functions shall: (4) have full and unconditional access to any records, file data and physical properties of the NBFC, including access to management information systems and records and the minutes of all consultative and decision-making bodies, relevant to the discharge of their responsibilities;",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {
     "requirement": "Refrain from outsourcing core control functions.",
     "quote": "The above control functions shall: (5) not be outsourced, being core activities.",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {
@@ -4290,14 +4290,14 @@
     "requirement": "Ensure control functions remain independent of business lines and do not involve revenue generation.",
     "quote": "The above control functions shall: (2) be independent of the business lines, free from conflicts of interest and business targets and not be involved in revenue generation;",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {
     "requirement": "Prohibit the outsourcing of core control functions.",
     "quote": "The above control functions shall: (5) not be outsourced, being core activities.",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {
@@ -4530,14 +4530,14 @@
     "requirement": "Ensure control functions remain independent from business lines and do not involve revenue generation.",
     "quote": "The above-mentioned control functions shall: (2) be independent of the business lines, free from conflicts of interest and business targets and shall not be involved in revenue generation;",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {
     "requirement": "Prohibit the outsourcing of core control functions.",
     "quote": "The above-mentioned control functions shall: (5) not be outsourced, being core activities.",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {
@@ -4565,7 +4565,7 @@
     "requirement": "Ensure heads of control functions meet with the Board or its committee at least quarterly without senior management present.",
     "quote": "CRO, CCO and HIA shall: (2) meet the Board or the respective Board Committee at least once in a quarter, without the presence of the Senior Management (including the MD / CMD or WTD).",
     "source_wording": "MUST",
-    "quote_found": false,
+    "quote_found": true,
     "wording_flag": false
    },
    {

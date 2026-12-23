@@ -137,33 +137,39 @@ export default function MonitoringView() {
                   <p className="text-[11px] text-[#828D9F]">Autonomous Feed Ingestor</p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Active
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                watcher?.status === 'online'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${watcher?.status === 'online' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                {watcher?.status === 'online' ? 'Online' : watcher?.status || 'Standby'}
               </span>
             </div>
 
             <div className="space-y-2.5 text-xs text-[#94A3B8] pt-2 border-t border-[#1E202B]">
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-[#64748B]">Target Feed:</span>
-                <span className="font-mono text-[#CBD5E1] font-medium">rbi.org.in/rss/all.xml</span>
+                <span className="font-mono text-[#CBD5E1] font-medium truncate max-w-[165px]">
+                  {(watcher?.feed_url || 'rbi.org.in/notifications_rss.xml').replace(/^https?:\/\/(www\.)?/, '')}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Polling Interval:</span>
                 <span className="font-semibold text-[#E2E4E9]">
-                  {watcher?.poll_interval_seconds || 120} seconds
+                  {watcher?.interval_seconds || watcher?.poll_interval_seconds || 120} seconds
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Last Successful Run:</span>
                 <span className="font-medium text-[#E2E4E9]">
-                  {watcher?.last_checked_formatted || 'Every 2 mins'}
+                  {watcher?.last_checked_formatted || 'Not yet checked'}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Total Tracked Circulars:</span>
                 <span className="font-bold text-[#F3F4F6]">
-                  {stats?.total_circulars || 34} documents
+                  {stats ? `${stats.total_circulars} documents` : '--'}
                 </span>
               </div>
             </div>
@@ -171,7 +177,7 @@ export default function MonitoringView() {
 
           <div className="mt-4 pt-3 border-t border-[#1E202B] flex items-center gap-1.5 text-[11px] text-[#828D9F]">
             <Clock className="w-3.5 h-3.5 text-[#64748B]" />
-            <span>Next heartbeat in ~60s</span>
+            <span>Cycles completed: {watcher?.total_runs ?? 0}</span>
           </div>
         </div>
 
@@ -197,19 +203,19 @@ export default function MonitoringView() {
             <div className="space-y-2.5 text-xs text-[#94A3B8] pt-2 border-t border-[#1E202B]">
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Summaries Generated:</span>
-                <span className="font-bold text-[#F3F4F6]">{stats?.total_groups || 31} circular groups</span>
+                <span className="font-bold text-[#F3F4F6]">{stats ? `${stats.total_summaries} circular groups` : '--'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">MUST Directives Extracted:</span>
-                <span className="font-semibold text-amber-700">{stats?.must_actions || 61} mandatory clauses</span>
+                <span className="font-semibold text-amber-700">{stats ? `${stats.must_actions} mandatory clauses` : '--'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Total Actionable Directives:</span>
-                <span className="font-semibold text-[#E2E4E9]">{stats?.total_actions || 108} directives</span>
+                <span className="font-semibold text-[#E2E4E9]">{stats ? `${stats.total_actions} directives` : '--'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#64748B]">Anti-Hallucination Rate:</span>
-                <span className="font-semibold text-emerald-700">100% Verbatim Grounded</span>
+                <span className="text-[#64748B]">Grounding Check:</span>
+                <span className="font-semibold text-emerald-700">Quote Verification Active</span>
               </div>
             </div>
           </div>
@@ -234,19 +240,19 @@ export default function MonitoringView() {
                 </div>
               </div>
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-                stats && stats.total_posted_bridge >= (stats.total_summaries || 31)
+                stats && stats.total_posted_bridge >= stats.total_summaries && stats.total_summaries > 0
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : 'bg-amber-50 text-amber-800 border-amber-200'
               }`}>
-                {stats && stats.total_posted_bridge >= (stats.total_summaries || 31) ? (
+                {stats && stats.total_posted_bridge >= stats.total_summaries && stats.total_summaries > 0 ? (
                   <>
                     <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    All 31/31 Synced
+                    {stats.total_posted_bridge}/{stats.total_summaries} Synced
                   </>
                 ) : (
                   <>
                     <AlertCircle className="w-3 h-3 text-amber-600" />
-                    Paused (ErrorCode 3112)
+                    {stats ? `${stats.pending_posted_bridge} Pending` : 'Checking...'}
                   </>
                 )}
               </span>
@@ -260,16 +266,16 @@ export default function MonitoringView() {
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Forum ID:</span>
                 <span className="font-mono text-[11px] text-[#94A3B8] truncate max-w-[150px]">
-                  35b4fd25...bf5157
+                  {watcher?.forum_id ? `${watcher.forum_id.slice(0, 8)}...${watcher.forum_id.slice(-6)}` : 'Configured via .env'}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Verified Published Posts:</span>
-                <span className="font-bold text-[#F3F4F6]">{stats ? stats.total_posted_bridge : 21} circulars</span>
+                <span className="font-bold text-[#F3F4F6]">{stats ? `${stats.total_posted_bridge} circulars` : '--'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Pending Deliveries:</span>
-                <span className="font-bold text-amber-800">{stats ? stats.pending_posted_bridge : 10} circulars</span>
+                <span className="font-bold text-amber-800">{stats ? `${stats.pending_posted_bridge} circulars` : '--'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#64748B]">Success Verification:</span>
@@ -280,7 +286,9 @@ export default function MonitoringView() {
 
           <div className="mt-4 pt-3 border-t border-[#1E202B] flex items-center justify-between text-[11px]">
             <span className="text-[#828D9F]">Circuit Breaker: ErrorCode 3112</span>
-            <span className="font-semibold text-amber-800">Publishing Paused</span>
+            <span className={`font-semibold ${stats && stats.pending_posted_bridge === 0 ? 'text-emerald-700' : 'text-amber-800'}`}>
+              {stats && stats.pending_posted_bridge === 0 ? 'All Synced' : 'Publishing Paused'}
+            </span>
           </div>
         </div>
 
@@ -365,13 +373,13 @@ export default function MonitoringView() {
                 [SYSTEM] Daemon initialized at {watcher?.last_checked_formatted || 'recently'}.
               </div>
               <div className="text-[#64748B]">
-                [WATCHER] Monitoring https://rbi.org.in/rss/all.xml (120s loop active).
+                [WATCHER] Monitoring {watcher?.feed_url || 'https://www.rbi.org.in/notifications_rss.xml'} ({watcher?.interval_seconds || 120}s loop).
               </div>
               <div className="text-teal-400">
-                [STORAGE] Database synced: {stats?.total_circulars || 34} raw circulars, {stats?.total_groups || 31} indexed summary groups.
+                [STORAGE] Database synced: {stats ? `${stats.total_circulars} raw circulars, ${stats.total_groups} unique groups` : 'loading...'}.
               </div>
               <div className="text-blue-400">
-                [BRIDGE] Forum publisher connected: Cosmitude Bridge FID 10edb5e2-4787-310e-2c7b-2dbcab75f194.
+                [BRIDGE] Forum publisher connected: {watcher?.forum_id ? `FID ${watcher.forum_id}` : 'configured via .env'}.
               </div>
               <div className="text-emerald-400">
                 [HEALTH] All regulatory extraction, quote verification and sync services operational.

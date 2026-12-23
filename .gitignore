@@ -21,6 +21,7 @@ watcher_status.json
 corpus_status.json
 bridge_agent_status.json
 
-# Local raw/forum stores
+# Local raw/forum/inquiry stores
 circulars.json
 bridge_forum.json
+contact_inquiries.json

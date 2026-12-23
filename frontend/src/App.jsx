@@ -5,6 +5,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import ThemeBackdrop from './components/ThemeBackdrop';
+import ErrorBoundary from './components/ErrorBoundary';
 
 // Public Pages
 import LandingPage from './pages/LandingPage';
@@ -12,6 +13,7 @@ import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import LoginPage from './pages/LoginPage';
 import SignUpPage from './pages/SignUpPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 // App Layout & Views
 import AppLayout from './components/AppLayout';
@@ -67,11 +69,12 @@ function AdminRoute({ children }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <ThemeProvider>
-        <ThemeBackdrop />
-        <AuthProvider>
-          <Routes>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <ThemeProvider>
+          <ThemeBackdrop />
+          <AuthProvider>
+            <Routes>
           {/* Public Marketing & Information Routes */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/about" element={<AboutPage />} />
@@ -110,11 +113,12 @@ export default function App() {
             <Route path="settings" element={<SettingsView />} />
           </Route>
 
-          {/* Fallback Catch-All */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </AuthProvider>
-      </ThemeProvider>
-    </BrowserRouter>
+            {/* Fallback 404 */}
+            <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </AuthProvider>
+        </ThemeProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }

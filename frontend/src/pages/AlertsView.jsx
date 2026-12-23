@@ -187,7 +187,7 @@ export default function AlertsView() {
                             </span>
                             <span className="text-xs text-[#64748B]">•</span>
                             <span className="text-xs text-[#828D9F]">
-                              Issued: {c.issued_on || 'Recent'}
+                              Issued: {c.date || c.issued_on || 'Recent'}
                             </span>
                           </div>
 
@@ -198,17 +198,21 @@ export default function AlertsView() {
                           </h3>
 
                           <p className="text-sm text-[#94A3B8] line-clamp-2 leading-relaxed">
-                            {c.what_changed || 'Mandatory instructions issued by the Reserve Bank of India with strict compliance obligations.'}
+                            {c.summary_preview || c.what_changed || 'Mandatory instructions issued by the Reserve Bank of India with strict compliance obligations.'}
                           </p>
 
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             <span className="text-xs font-medium text-[#828D9F]">Applies to:</span>
-                            {c.bank_types && c.bank_types.length > 0 ? (
-                              c.bank_types.map((b, i) => (
+                            {Array.isArray(c.banks) && c.banks.length > 0 ? (
+                              c.banks.map((b, i) => (
                                 <span key={i} className="px-2 py-0.5 rounded text-[10px] bg-[#181924] text-[#CBD5E1] font-medium">
                                   {b}
                                 </span>
                               ))
+                            ) : c.applies_to ? (
+                              <span className="px-2 py-0.5 rounded text-[10px] bg-[#181924] text-[#CBD5E1] font-medium line-clamp-1">
+                                {c.applies_to}
+                              </span>
                             ) : (
                               <span className="px-2 py-0.5 rounded text-[10px] bg-[#181924] text-[#CBD5E1] font-medium">
                                 All Regulated Financial Entities
@@ -291,7 +295,7 @@ export default function AlertsView() {
                           </Link>
                         </h3>
                         <p className="text-sm text-[#94A3B8] line-clamp-2">
-                          {c.what_changed}
+                          {c.summary_preview || c.what_changed || 'No summary text available.'}
                         </p>
                       </div>
 
@@ -342,7 +346,7 @@ export default function AlertsView() {
                           <td className="py-3 px-4 font-bold text-[#F3F4F6] whitespace-nowrap">
                             <span className="flex items-center gap-1.5">
                               <Calendar className="w-3.5 h-3.5 text-[#C8BDF5]" />
-                              {d.effective_date}
+                              {d.date_string || d.effective_date || 'Not stated'}
                             </span>
                           </td>
                           <td className="py-3 px-4 font-medium text-[#E2E4E9] max-w-md truncate">

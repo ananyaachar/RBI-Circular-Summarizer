@@ -15,8 +15,7 @@ def load_summaries():
 
 
 def save_summaries(data):
-    with open(OUT, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
+    core.atomic_write_json(OUT, data, indent=1)
 
 
 def sentences(item):
@@ -60,9 +59,11 @@ def no_text_record(item):
 def quote_found_in_text(quote: str, full_text: str) -> bool:
     """
     Checks whether a Gemini-extracted quote is verifiably grounded in the circular text.
-    Handles two benign edge cases that cause squash() false negatives:
+    Handles benign formatting differences that cause squash() false negatives:
     1. Footnote numerals in PDF-extracted text (e.g. 'accounts 5 shall' -> 'accounts shall')
     2. Ellipsis-joined multi-sentence quotes (each part is checked individually)
+    3. Numbered list lead-in joined with a sub-clause (e.g. 'shall: (5) not be outsourced')
+    4. Sentence-joined quotes (majority match for long non-adjacent sentences)
     """
     sq = S.squash
     sq_text = sq(full_text)
@@ -73,6 +74,12 @@ def quote_found_in_text(quote: str, full_text: str) -> bool:
     cleaned = re.sub(r'(?<=[a-z])\s*\d+\s*(?=[a-z])', '', quote, flags=re.IGNORECASE)
     if sq(cleaned) in sq_text:
         return True
+    # List lead-in joined with a specific numbered/lettered item: verify both lead and item exist verbatim
+    list_join = re.match(r'^(.{12,}?:)\s*(\(\d+[a-z]?\)\s+.{15,})$', quote.strip(), flags=re.DOTALL)
+    if list_join:
+        lead, item = list_join.group(1), list_join.group(2)
+        if sq(lead) in sq_text and sq(item) in sq_text:
+            return True
     # Ellipsis-joined multi-sentence quote: verify each part individually
     parts = [p.strip() for p in re.split(r'\.{2,}', quote) if p.strip()]
     if len(parts) > 1 and all(sq(p) in sq_text for p in parts):
