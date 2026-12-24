@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from functools import wraps
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory, session
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
 import circular_core as core
 import db
@@ -15,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(HERE, ".env"))
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 # Persistent secret key loaded from .env (fallback only warns and rotates per restart)
 _secret_key = os.environ.get("FLASK_SECRET_KEY", "").strip()
 if not _secret_key:
@@ -439,14 +441,20 @@ def _read_data_freshness(summaries: dict | None = None, posted: dict | None = No
     Returns safe, non-admin watcher freshness and separate corpus freshness metadata
     without exposing internal watcher diagnostics (pid, total_runs, errors).
     """
-    status_file = core.WATCHER_STATUS_FILE
     raw = {}
-    if os.path.exists(status_file):
+    if db.is_enabled():
         try:
-            with open(status_file, "r", encoding="utf-8") as f:
-                raw = json.load(f)
+            raw = db.load_status("watcher") or {}
         except Exception:
             raw = {}
+    else:
+        status_file = core.WATCHER_STATUS_FILE
+        if os.path.exists(status_file):
+            try:
+                with open(status_file, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+            except Exception:
+                raw = {}
 
     if summaries is None:
         summaries = load_json(SUMMARIES)
@@ -491,6 +499,11 @@ def _read_data_freshness(summaries: dict | None = None, posted: dict | None = No
         "corpus_last_source": corpus_source,
         "poll_interval_seconds": interval_val,
     }
+
+
+@app.route("/api/health")
+def api_health():
+    return jsonify({"status": "ok", "db": db.is_enabled()}), 200
 
 
 @app.route("/api/stats")
