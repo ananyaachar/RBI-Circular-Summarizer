@@ -7,7 +7,9 @@ in local JSON files.
 
 from __future__ import annotations
 
+import atexit
 import os
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
@@ -25,6 +27,14 @@ except ImportError:  # pragma: no cover - allows fallback if driver isn't instal
     psycopg = None  # type: ignore[assignment]
     dict_row = None  # type: ignore[assignment]
     Jsonb = None  # type: ignore[assignment]
+
+try:
+    from psycopg_pool import ConnectionPool
+except ImportError:  # pragma: no cover
+    ConnectionPool = None  # type: ignore[assignment]
+
+_POOL_LOCK = threading.Lock()
+_POOL: "ConnectionPool | None" = None
 
 
 SCHEMA_SQL = """
@@ -112,11 +122,53 @@ def is_enabled() -> bool:
     return psycopg is not None and bool(get_database_url())
 
 
+def _get_pool() -> "ConnectionPool | None":
+    """Lazily initialize a shared ConnectionPool for pooled runtime queries."""
+    global _POOL
+    if ConnectionPool is None or psycopg is None:
+        return None
+    if _POOL is not None:
+        return _POOL
+    url = get_database_url(direct=False)
+    if not url:
+        return None
+    with _POOL_LOCK:
+        if _POOL is None:
+            _POOL = ConnectionPool(
+                conninfo=url,
+                min_size=1,
+                max_size=6,
+                max_idle=240,
+                check=ConnectionPool.check_connection,
+                kwargs={"row_factory": dict_row, "connect_timeout": 15},
+                open=True,
+            )
+    return _POOL
+
+
+def close_pool() -> None:
+    """Close the shared connection pool cleanly on process exit."""
+    global _POOL
+    with _POOL_LOCK:
+        if _POOL is not None:
+            _POOL.close()
+            _POOL = None
+
+
+atexit.register(close_pool)
+
+
 @contextmanager
 def connect(*, direct: bool = False) -> Iterator["psycopg.Connection[Any]"]:
-    """Open a Postgres connection (use direct=True for DDL/migrations)."""
+    """Borrow a pooled Postgres connection, or open a direct one for DDL/migrations."""
     if psycopg is None:
         raise RuntimeError("psycopg is not installed. Run: pip install 'psycopg[binary]'")
+    if not direct:
+        pool = _get_pool()
+        if pool is not None:
+            with pool.connection() as conn:
+                yield conn
+            return
     url = get_database_url(direct=direct)
     if not url:
         raise RuntimeError("DATABASE_URL is not configured in the environment or .env")

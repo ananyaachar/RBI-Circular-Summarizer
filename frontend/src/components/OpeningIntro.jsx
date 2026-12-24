@@ -64,8 +64,9 @@ export default function OpeningIntro({ onRevealHero, onComplete }) {
       <div
         className="w-full h-full flex items-center justify-center relative border-t border-[#C8BDF5]/20"
         style={{
-          background:
-            'radial-gradient(circle at 50% 45%, rgba(200, 189, 245, 0.11) 0%, rgba(19, 20, 28, 0.98) 48%, #0B0C0E 100%)',
+          backgroundColor: '#0B0C0E',
+          backgroundImage:
+            'radial-gradient(circle at 50% 45%, rgba(200, 189, 245, 0.14) 0%, rgba(19, 20, 28, 0.96) 48%, #0B0C0E 100%)',
           transform: droppingCurtain ? 'translateY(100%)' : 'translateY(0%)',
           transition: 'transform 820ms cubic-bezier(0.76, 0, 0.24, 1)',
         }}
