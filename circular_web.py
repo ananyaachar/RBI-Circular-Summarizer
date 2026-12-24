@@ -295,8 +295,9 @@ def parse_date(s):
         return None
 
 
-def find_summary(cid):
-    sums = load_json(SUMMARIES)
+def find_summary(cid, sums=None):
+    if sums is None:
+        sums = load_json(SUMMARIES)
     for rec in sums.values():
         if cid == rec.get("id") or cid in rec.get("member_ids", []):
             return rec
@@ -307,15 +308,21 @@ def build_enriched_groups():
     store = core.load_store()
     summaries = load_json(SUMMARIES)
     posted = load_json(POSTED)
-    
+
     covered = set()
+    summary_by_cid = {}
     for rec in summaries.values():
-        covered.update(rec.get("member_ids", []))
-        
+        rid = rec.get("id")
+        if rid:
+            summary_by_cid[rid] = rec
+        for mid in rec.get("member_ids", []):
+            covered.add(mid)
+            summary_by_cid[mid] = rec
+
     groups = {}
     for item in store.values():
         groups.setdefault(item["group"], []).append(item)
-        
+
     out = []
     for members in groups.values():
         members.sort(key=lambda m: m["id"])
@@ -325,9 +332,9 @@ def build_enriched_groups():
         if len(members) > 1:
             title = re.sub(r"\(" + core.BANK_TYPES + r" -",
                            "(" + str(len(members)) + " bank types -", title)
-                           
+
         d = parse_date(first["date"])
-        sum_rec = find_summary(first["id"])
+        sum_rec = summary_by_cid.get(first["id"])
         
         # Action metrics
         actions = sum_rec.get("actions", []) if sum_rec else []

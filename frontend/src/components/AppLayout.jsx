@@ -62,7 +62,7 @@ export default function AppLayout() {
 
   useEffect(() => {
     loadStatus();
-    const interval = setInterval(loadStatus, 15000);
+    const interval = setInterval(loadStatus, 60000);
     return () => clearInterval(interval);
   }, [isAdmin]);
 

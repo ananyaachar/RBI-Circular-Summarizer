@@ -10,6 +10,7 @@ from __future__ import annotations
 import atexit
 import os
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
@@ -35,6 +36,39 @@ except ImportError:  # pragma: no cover
 
 _POOL_LOCK = threading.Lock()
 _POOL: "ConnectionPool | None" = None
+
+# Lightweight process-local TTL cache to avoid repeated remote Neon round-trips
+# on hot read endpoints (/api/auth/me, @login_required, /api/stats, /api/circulars).
+_CACHE_LOCK = threading.Lock()
+_CACHE: dict[str, tuple[float, Any]] = {}
+_CACHE_TTL_SECONDS = float(os.environ.get("DB_CACHE_TTL_SECONDS", "15"))
+
+
+def _cache_get(key: str) -> Any:
+    if _CACHE_TTL_SECONDS <= 0:
+        return None
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        entry = _CACHE.get(key)
+        if entry is not None and now - entry[0] < _CACHE_TTL_SECONDS:
+            return entry[1]
+    return None
+
+
+def _cache_set(key: str, value: Any) -> Any:
+    if _CACHE_TTL_SECONDS > 0:
+        with _CACHE_LOCK:
+            _CACHE[key] = (time.monotonic(), value)
+    return value
+
+
+def _cache_invalidate(*keys: str) -> None:
+    with _CACHE_LOCK:
+        if not keys:
+            _CACHE.clear()
+        else:
+            for k in keys:
+                _CACHE.pop(k, None)
 
 
 SCHEMA_SQL = """
@@ -189,9 +223,12 @@ def init_schema() -> None:
 # ---------------------------------------------------------------------------
 
 def load_circulars() -> dict[str, dict[str, Any]]:
+    cached = _cache_get("circulars")
+    if cached is not None:
+        return cached
     with connect() as conn:
         rows = conn.execute("SELECT id, data FROM circulars").fetchall()
-    return {str(r["id"]): dict(r["data"]) for r in rows}
+    return _cache_set("circulars", {str(r["id"]): dict(r["data"]) for r in rows})
 
 
 def save_circulars(circulars: dict[str, dict[str, Any]]) -> None:
@@ -231,6 +268,7 @@ def save_circulars(circulars: dict[str, dict[str, Any]]) -> None:
                     ),
                 )
         conn.commit()
+    _cache_invalidate("circulars")
 
 
 # ---------------------------------------------------------------------------
@@ -238,9 +276,12 @@ def save_circulars(circulars: dict[str, dict[str, Any]]) -> None:
 # ---------------------------------------------------------------------------
 
 def load_summaries() -> dict[str, dict[str, Any]]:
+    cached = _cache_get("summaries")
+    if cached is not None:
+        return cached
     with connect() as conn:
         rows = conn.execute("SELECT id, data FROM summaries").fetchall()
-    return {str(r["id"]): dict(r["data"]) for r in rows}
+    return _cache_set("summaries", {str(r["id"]): dict(r["data"]) for r in rows})
 
 
 def save_summaries(summaries: dict[str, dict[str, Any]]) -> None:
@@ -283,6 +324,7 @@ def save_summaries(summaries: dict[str, dict[str, Any]]) -> None:
                     ),
                 )
         conn.commit()
+    _cache_invalidate("summaries")
 
 
 # ---------------------------------------------------------------------------
@@ -290,9 +332,12 @@ def save_summaries(summaries: dict[str, dict[str, Any]]) -> None:
 # ---------------------------------------------------------------------------
 
 def load_bridge_posted() -> dict[str, dict[str, Any]]:
+    cached = _cache_get("bridge_posted")
+    if cached is not None:
+        return cached
     with connect() as conn:
         rows = conn.execute("SELECT id, data FROM bridge_posted").fetchall()
-    return {str(r["id"]): dict(r["data"]) for r in rows}
+    return _cache_set("bridge_posted", {str(r["id"]): dict(r["data"]) for r in rows})
 
 
 def save_bridge_posted(posted: dict[str, dict[str, Any]]) -> None:
@@ -324,6 +369,7 @@ def save_bridge_posted(posted: dict[str, dict[str, Any]]) -> None:
                     ),
                 )
         conn.commit()
+    _cache_invalidate("bridge_posted")
 
 
 # ---------------------------------------------------------------------------
@@ -331,9 +377,12 @@ def save_bridge_posted(posted: dict[str, dict[str, Any]]) -> None:
 # ---------------------------------------------------------------------------
 
 def load_users() -> dict[str, dict[str, Any]]:
+    cached = _cache_get("users")
+    if cached is not None:
+        return cached
     with connect() as conn:
         rows = conn.execute("SELECT username, data FROM users").fetchall()
-    return {str(r["username"]): dict(r["data"]) for r in rows}
+    return _cache_set("users", {str(r["username"]): dict(r["data"]) for r in rows})
 
 
 def save_users(users: dict[str, dict[str, Any]]) -> None:
@@ -367,6 +416,7 @@ def save_users(users: dict[str, dict[str, Any]]) -> None:
                     ),
                 )
         conn.commit()
+    _cache_invalidate("users")
 
 
 # ---------------------------------------------------------------------------
@@ -439,12 +489,16 @@ def save_reviews(reviews: dict[str, dict[str, Any]]) -> None:
 # ---------------------------------------------------------------------------
 
 def load_status(service_name: str) -> dict[str, Any]:
+    cache_key = f"status:{service_name}"
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return cached
     with connect() as conn:
         row = conn.execute(
             "SELECT data FROM service_status WHERE service_name = %s",
             (service_name,),
         ).fetchone()
-    return dict(row["data"]) if row else {}
+    return _cache_set(cache_key, dict(row["data"]) if row else {})
 
 
 def save_status(service_name: str, payload: dict[str, Any]) -> None:
@@ -461,6 +515,7 @@ def save_status(service_name: str, payload: dict[str, Any]) -> None:
                 (service_name, Jsonb(dict(payload))),
             )
         conn.commit()
+    _cache_invalidate(f"status:{service_name}")
 
 
 # ---------------------------------------------------------------------------
