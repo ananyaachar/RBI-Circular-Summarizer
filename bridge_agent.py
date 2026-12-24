@@ -20,6 +20,7 @@ import uuid
 from datetime import datetime
 import requests
 from dotenv import load_dotenv
+import db
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(HERE, ".env"))
@@ -72,8 +73,11 @@ class BridgeRegulatoryAgent:
         if extra:
             status_data.update(extra)
         try:
-            with open(STATUS_FILE, "w", encoding="utf-8") as f:
-                json.dump(status_data, f, ensure_ascii=False, indent=2)
+            if db.is_enabled():
+                db.save_status("bridge_agent", status_data)
+            else:
+                with open(STATUS_FILE, "w", encoding="utf-8") as f:
+                    json.dump(status_data, f, ensure_ascii=False, indent=2)
         except Exception as e:
             print(f"[Agent Status Error] {e}")
 

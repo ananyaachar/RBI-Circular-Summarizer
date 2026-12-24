@@ -1,6 +1,7 @@
 import json, os
 from flask import Flask, jsonify, request
 import circular_core as core
+import db
 
 app = Flask(__name__)
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -9,6 +10,12 @@ REVIEWS = os.path.join(HERE, "reviews.json")
 
 
 def load(path):
+    if db.is_enabled():
+        ap = os.path.abspath(path)
+        if ap == os.path.abspath(SUMMARIES):
+            return db.load_summaries()
+        if ap == os.path.abspath(REVIEWS):
+            return db.load_reviews()
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -16,6 +23,14 @@ def load(path):
 
 
 def save(path, data):
+    if db.is_enabled():
+        ap = os.path.abspath(path)
+        if ap == os.path.abspath(SUMMARIES):
+            db.save_summaries(data)
+            return
+        if ap == os.path.abspath(REVIEWS):
+            db.save_reviews(data)
+            return
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
 

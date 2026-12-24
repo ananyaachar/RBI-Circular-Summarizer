@@ -3,6 +3,7 @@ from datetime import datetime
 import requests
 import xml.etree.ElementTree as ET
 from urllib.parse import urljoin
+import db
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FEED = "https://www.rbi.org.in/notifications_rss.xml"
@@ -43,7 +44,10 @@ def update_corpus_status(source: str, new_circulars: int = 0, new_summaries: int
         "last_new_summaries": int(new_summaries),
         "last_new_bridge_posts": int(new_bridge_posts),
     }
-    atomic_write_json(CORPUS_STATUS_FILE, payload)
+    if db.is_enabled():
+        db.save_status("corpus", payload)
+    else:
+        atomic_write_json(CORPUS_STATUS_FILE, payload)
     return payload
 
 
@@ -145,12 +149,17 @@ def fetch_items():
 
 
 def load_store():
+    if db.is_enabled():
+        return db.load_circulars()
     if os.path.exists(STORE):
         with open(STORE, "r", encoding="utf-8") as f:
             return json.load(f)
     return {}
 
 def save_store(store):
+    if db.is_enabled():
+        db.save_circulars(store)
+        return
     with open(STORE, "w", encoding="utf-8") as f:
         json.dump(store, f, ensure_ascii=False)
 

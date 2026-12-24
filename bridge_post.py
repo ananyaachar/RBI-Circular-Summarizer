@@ -14,6 +14,7 @@ import uuid
 from datetime import datetime
 import requests
 from dotenv import load_dotenv
+import db
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Always load .env from the script's directory
@@ -70,6 +71,11 @@ def login() -> str:
 
 
 def load_json(path: str) -> dict:
+    if db.is_enabled():
+        if os.path.abspath(path) == os.path.abspath(SUMMARIES):
+            return db.load_summaries()
+        if os.path.abspath(path) == os.path.abspath(POSTED):
+            return db.load_bridge_posted()
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -77,6 +83,13 @@ def load_json(path: str) -> dict:
 
 
 def save_json(path: str, data: dict):
+    if db.is_enabled():
+        if os.path.abspath(path) == os.path.abspath(SUMMARIES):
+            db.save_summaries(data)
+            return
+        if os.path.abspath(path) == os.path.abspath(POSTED):
+            db.save_bridge_posted(data)
+            return
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 

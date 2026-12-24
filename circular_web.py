@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory, session
 from werkzeug.security import generate_password_hash, check_password_hash
 import circular_core as core
+import db
 import run_summaries as R
 import bridge_post
 
@@ -70,6 +71,8 @@ def _clear_rate_limit(bucket_name: str):
 # ─── User Store Helpers ───────────────────────────────────────────────────────
 
 def load_users() -> dict:
+    if db.is_enabled():
+        return db.load_users()
     if os.path.exists(USERS):
         with open(USERS, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -77,7 +80,10 @@ def load_users() -> dict:
 
 
 def save_users(users: dict):
-    """Writes users.json atomically via temp file + fsync + os.replace."""
+    """Writes users to PostgreSQL when configured, otherwise users.json atomically."""
+    if db.is_enabled():
+        db.save_users(users)
+        return
     users_dir = os.path.dirname(USERS) or "."
     fd, tmp_path = tempfile.mkstemp(prefix=".users_", suffix=".tmp", dir=users_dir)
     try:
@@ -266,6 +272,16 @@ def auth_me():
 
 
 def load_json(path):
+    if db.is_enabled():
+        ap = os.path.abspath(path)
+        if ap == os.path.abspath(SUMMARIES):
+            return db.load_summaries()
+        if ap == os.path.abspath(POSTED):
+            return db.load_bridge_posted()
+        if ap == os.path.abspath(STORE):
+            return db.load_circulars()
+        if ap == os.path.abspath(USERS):
+            return db.load_users()
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -361,12 +377,10 @@ def build_enriched_groups():
 
 
 def _latest_corpus_timestamp(summaries: dict, posted: dict, watcher_raw: dict) -> tuple[str | None, str, str]:
-    """Determines actual corpus freshness from corpus_status.json or latest stored record."""
-    corpus_file = core.CORPUS_STATUS_FILE
-    if os.path.exists(corpus_file):
+    """Determines actual corpus freshness from PostgreSQL / corpus_status.json or latest stored record."""
+    if db.is_enabled():
         try:
-            with open(corpus_file, "r", encoding="utf-8") as f:
-                c = json.load(f)
+            c = db.load_status("corpus")
             if c.get("last_updated"):
                 return (
                     c.get("last_updated"),
@@ -375,6 +389,20 @@ def _latest_corpus_timestamp(summaries: dict, posted: dict, watcher_raw: dict) -
                 )
         except Exception:
             pass
+    else:
+        corpus_file = core.CORPUS_STATUS_FILE
+        if os.path.exists(corpus_file):
+            try:
+                with open(corpus_file, "r", encoding="utf-8") as f:
+                    c = json.load(f)
+                if c.get("last_updated"):
+                    return (
+                        c.get("last_updated"),
+                        c.get("last_updated_formatted") or c.get("last_updated"),
+                        c.get("last_source") or "corpus",
+                    )
+            except Exception:
+                pass
 
     candidates = []
     for s in summaries.values():
@@ -511,7 +539,14 @@ def api_stats():
 def api_watcher_status():
     status_file = os.path.join(HERE, "watcher_status.json")
     data = {"status": "standby", "last_checked_formatted": "Standby • Ready"}
-    if os.path.exists(status_file):
+    if db.is_enabled():
+        try:
+            db_data = db.load_status("watcher")
+            if db_data:
+                data = db_data
+        except Exception:
+            pass
+    elif os.path.exists(status_file):
         try:
             with open(status_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
@@ -527,7 +562,14 @@ def api_watcher_status():
 @admin_required
 def api_bridge_agent_status():
     status_file = os.path.join(HERE, "bridge_agent_status.json")
-    if os.path.exists(status_file):
+    if db.is_enabled():
+        try:
+            db_data = db.load_status("bridge_agent")
+            if db_data:
+                return jsonify(db_data)
+        except Exception:
+            pass
+    elif os.path.exists(status_file):
         try:
             with open(status_file, "r", encoding="utf-8") as f:
                 return jsonify(json.load(f))
@@ -814,11 +856,8 @@ def api_contact():
     if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
         return jsonify({"error": "Please enter a valid work email address."}), 400
 
-    existing = load_json(CONTACT_INQUIRIES)
-    if not isinstance(existing, dict):
-        existing = {}
     inquiry_id = secrets.token_hex(6)
-    existing[inquiry_id] = {
+    record = {
         "id": inquiry_id,
         "name": name,
         "email": email,
@@ -827,13 +866,22 @@ def api_contact():
         "message": message,
         "submitted_at": datetime.now().isoformat(timespec="seconds"),
     }
-    core.atomic_write_json(CONTACT_INQUIRIES, existing)
+    if db.is_enabled():
+        db.add_contact_inquiry(record)
+    else:
+        existing = load_json(CONTACT_INQUIRIES)
+        if not isinstance(existing, dict):
+            existing = {}
+        existing[inquiry_id] = record
+        core.atomic_write_json(CONTACT_INQUIRIES, existing)
     return jsonify({"ok": True, "id": inquiry_id}), 201
 
 
 @app.route("/api/contact-inquiries")
 @admin_required
 def api_contact_inquiries():
+    if db.is_enabled():
+        return jsonify(db.load_contact_inquiries())
     data = load_json(CONTACT_INQUIRIES)
     items = list(data.values()) if isinstance(data, dict) else []
     items.sort(key=lambda x: x.get("submitted_at", ""), reverse=True)

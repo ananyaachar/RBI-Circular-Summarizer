@@ -9,6 +9,7 @@ import requests
 from dotenv import load_dotenv
 
 import circular_core as core
+import db
 import run_summaries as R
 import bridge_post
 
@@ -32,13 +33,23 @@ def _handle_shutdown(signum, frame):
 
 def update_status(status_data: dict):
     try:
-        core.atomic_write_json(STATUS_FILE, status_data)
+        if db.is_enabled():
+            db.save_status("watcher", status_data)
+        else:
+            core.atomic_write_json(STATUS_FILE, status_data)
     except Exception as e:
-        print(f"[Watcher] Failed to write status file: {e}", flush=True)
+        print(f"[Watcher] Failed to write status: {e}", flush=True)
 
 
 def get_status() -> dict:
-    if os.path.exists(STATUS_FILE):
+    if db.is_enabled():
+        try:
+            data = db.load_status("watcher")
+            if data:
+                return data
+        except Exception:
+            pass
+    elif os.path.exists(STATUS_FILE):
         try:
             with open(STATUS_FILE, "r", encoding="utf-8") as f:
                 return json.load(f)

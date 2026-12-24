@@ -1,6 +1,7 @@
 import json, os, re, time, sys
 from datetime import datetime
 import circular_core as core
+import db
 import summarizer as S
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "summaries.json")
@@ -8,6 +9,8 @@ MODAL = r"\b(must|should|shall|may|required|allowed|mandatory)\b"
 
 
 def load_summaries():
+    if db.is_enabled():
+        return db.load_summaries()
     if os.path.exists(OUT):
         with open(OUT, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -15,6 +18,9 @@ def load_summaries():
 
 
 def save_summaries(data):
+    if db.is_enabled():
+        db.save_summaries(data)
+        return
     core.atomic_write_json(OUT, data, indent=1)
 
 
