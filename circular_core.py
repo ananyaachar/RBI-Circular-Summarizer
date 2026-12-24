@@ -1,4 +1,4 @@
-import json, re, html, os, tempfile
+import json, re, html, os, tempfile, io
 from datetime import datetime
 import requests
 import xml.etree.ElementTree as ET
@@ -164,14 +164,52 @@ def save_store(store):
         json.dump(store, f, ensure_ascii=False)
 
 
+def extract_pdf_text(pdf_url: str, page_url: str = "") -> str:
+    """Download an official RBI PDF (using page session cookies + Referer) and extract text via pypdf."""
+    try:
+        from pypdf import PdfReader
+        session = requests.Session()
+        session.headers.update({
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            )
+        })
+        if page_url:
+            session.get(page_url, timeout=30)
+        r = session.get(
+            pdf_url,
+            headers={"Referer": page_url or "https://www.rbi.org.in/"},
+            timeout=45,
+        )
+        if r.status_code != 200 or not r.content.startswith(b"%PDF"):
+            print(f"[Core] PDF download did not return valid PDF for {pdf_url} (status={r.status_code}, type={r.headers.get('Content-Type')})")
+            return ""
+        reader = PdfReader(io.BytesIO(r.content))
+        pages = [(p.extract_text() or "") for p in reader.pages]
+        text = "\n".join(pages)
+        return re.sub(r"[ \t]+", " ", text).strip()
+    except Exception as e:
+        print(f"[Core] Error extracting PDF {pdf_url}: {e}")
+        return ""
+
+
 def enrich_short_records():
-    """Find any stored circulars with text_len < 300 and fetch their full webpage content."""
+    """Find any stored circulars with text_len < 300 and fetch their full webpage or PDF content."""
     store = load_store()
     updated = False
     for cid, item in store.items():
         if item.get("text_len", 0) < 300 and item.get("link"):
             print(f"[Core] Enriching short record ID {cid}: {item['title'][:50]}...")
             page_text, page_ref, pdfs = extract_page_content(item["link"])
+            if len(page_text) < 300 and pdfs:
+                pdf_text = extract_pdf_text(pdfs[0], page_url=item["link"])
+                if len(pdf_text) >= 300:
+                    page_text = pdf_text
+                    if not page_ref:
+                        ref_match = re.search(r"RBI/(?:[A-Za-z0-9_-]+/)?\d{4}-\d{2}/\d+", pdf_text)
+                        if ref_match:
+                            page_ref = ref_match.group(0)
             if len(page_text) >= 300:
                 item["text"] = page_text
                 item["text_len"] = len(page_text)
@@ -183,7 +221,7 @@ def enrich_short_records():
                 print(f"  -> Enriched ID {cid}: {len(page_text)} chars, ref: {item.get('ref')}, {len(pdfs)} PDFs")
     if updated:
         save_store(store)
-        print("[Core] Saved updated circulars.json with enriched records.")
+        print("[Core] Saved updated circulars store with enriched records.")
     return updated
 
 
